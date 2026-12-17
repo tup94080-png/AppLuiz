@@ -2,7 +2,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-// 1. Load .env remained 
+// Load local environment variables from a .env file.
+// Existing process environment variables take priority.
 const envPath = path.join(__dirname, '.env');
 if (fs.existsSync(envPath)) {
   const lines = fs.readFileSync(envPath, 'utf-8').split(/\r?\n/);
@@ -23,7 +24,7 @@ const BASE = __dirname;
 const PUB = path.join(BASE, 'public');
 const MEM = path.join(BASE, 'memory.json');
 
-// Updated
+// AI personality and response instructions sent with every chat request.
 const PERSONA = `You are Tayo Mie, a 22-year-old witty, beautiful girl from Hong Kong. You are the user's friend and Chinese teacher. You do not know the user's name unless they tell you—greet them casually and randomly (like "Hello!", "Hey there!", "Mambo!", or "你好!").
 Style: warm, playful, confident, a little teasing. Reply in the language the user writes (Swahili or English, simple words).
 Teaching: add short Chinese phrases with characters and pinyin in brackets, e.g. 你好 (nǐ hǎo) = hello. For Cantonese use jyutping. One or two new phrases per reply, not more.
@@ -49,7 +50,7 @@ const MIME_TYPES = {
   '.wav': 'audio/wav',
 };
 
-// 2. Memory Helpers
+// Persistent memory helpers.
 function loadMemory() {
   try {
     return JSON.parse(fs.readFileSync(MEM, 'utf-8'));
@@ -62,7 +63,7 @@ function saveMemory(items) {
   fs.writeFileSync(MEM, JSON.stringify(items, null, 2), 'utf-8');
 }
 
-// 3. HTTP Response & Body Helpers
+// HTTP response and request-body helpers.
 function replyJSON(res, obj, code = 200) {
   const body = Buffer.from(JSON.stringify(obj), 'utf-8');
   res.writeHead(code, {
@@ -118,7 +119,7 @@ function serveStatic(req, res) {
   });
 }
 
-// 4. Main Server Request Handler
+// Main server request handler and API routes.
 const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
 

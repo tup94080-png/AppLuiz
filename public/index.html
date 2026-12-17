@@ -5,6 +5,7 @@
 <link rel="icon" href="tayo.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Noto+Sans+SC:wght@400;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* Theme variables and global layout */
 :root{--bg:#080e1a;--panel:#101a2c;--line:#1d2b44;--tx:#e9eef7;--mu:#8696b0;--pink:#ff4f6e;--cy:#22d3c5}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
@@ -13,6 +14,7 @@ h2,.brand b,.head b{font-family:'Chakra Petch','Noto Sans SC',sans-serif;font-we
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+/* Desktop and mobile navigation */
 nav{background:#0b1424;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:6px}
 .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
 .brand img{width:42px;height:42px;border-radius:50%;object-fit:cover;object-position:top;border:2px solid var(--pink)}
@@ -100,6 +102,7 @@ section.on{display:flex}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head>
 <body>
+<!-- Primary app navigation -->
 <nav>
   <div class="brand"><img src="tayo.jpg" alt=""><div><b>Tayo Mie</b><span>AI companion · 美</span></div></div>
   <button data-v="chat" class="on"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg>Chat</button>
@@ -107,12 +110,17 @@ section.on{display:flex}
   <button data-v="memory"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>Memory</button>
   <button data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</button>
 </nav>
+
+<!-- Application views; JavaScript switches these with the "on" class -->
 <main>
+  <!-- Text chat view -->
   <section id="chat" class="on">
     <div class="head"><img src="tayo.jpg" alt=""><div><b>Tayo Mie</b><small><span class="dot" id="dot"></span><span id="on">Connecting…</span></small></div></div>
     <div id="log" class="wrap"></div>
     <div class="comp wrap"><input id="in" placeholder="Message Tayo…" autocomplete="off"><button class="send" id="go" aria-label="Send"><svg class="ic" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button></div>
   </section>
+
+  <!-- Voice conversation view -->
   <section id="voice">
     <div id="stage" data-state="idle">
       <img src="tayo.jpg" alt="Tayo Mie">
@@ -125,11 +133,15 @@ section.on{display:flex}
       </div>
     </div>
   </section>
+
+  <!-- Saved memories view -->
   <section id="memory"><div class="page wrap">
     <h2>Memory</h2><p class="sub">What Tayo has learned about you. <span id="mc"></span></p>
     <div class="card"><ul id="ml"></ul></div>
     <button class="btn danger" id="cm">Clear all memories</button>
   </div></section>
+
+  <!-- User settings view -->
   <section id="settings"><div class="page wrap">
     <h2>Settings</h2><p class="sub">Customize how Tayo talks and teaches you.</p>
     <div class="card"><h3>Learning</h3>
@@ -152,79 +164,394 @@ section.on{display:flex}
   </div></section>
 </main>
 <script>
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const S=Object.assign({lang:'zh-CN',auto:false,pitch:1.2,rate:.95,sl:'sw-TZ',vzh:'',voth:''},JSON.parse(localStorage.tayoS||'{}'));
-let hist=JSON.parse(localStorage.tayoHist||'[]'),speaking=false,talk=false,rec=null;
-const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const fmt=t=>esc(t).replace(/([\u4e00-\u9fff][\u4e00-\u9fff，。！？、：]*)/g,'<span class="zh">$1</span>').replace(/\(([^)]*)\)/g,'<span class="py">($1)</span>');
-const setState=(s,t)=>{$('#stage').dataset.state=s;if(t)$('#st').textContent=t};
-function go(v){$$('section').forEach(s=>s.classList.toggle('on',s.id===v));$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(v!=='voice'){stopTalk();speechSynthesis.cancel();speaking=false;setState('idle','Tap the mic to start talking')}
-  if(v==='memory')loadMem()}
-$$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
-const bind=(id,k,type)=>{const e=$('#s-'+id);type==='c'?e.checked=S[k]:e.value=S[k];
-  e.onchange=e.oninput=()=>{S[k]=type==='c'?e.checked:type==='n'?+e.value:e.value;localStorage.tayoS=JSON.stringify(S)}};
-bind('lang','lang');bind('auto','auto','c');bind('sl','sl');bind('pitch','pitch','n');bind('rate','rate','n');
-$('#cc').onclick=()=>{if(confirm('Delete all conversations?')){hist=[];localStorage.tayoHist='[]';$('#log').innerHTML='';greet()}};
-async function loadMem(){try{const m=await(await fetch('/api/memory')).json();
-  $('#ml').innerHTML=m.length?m.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li class="empty">Nothing yet. Tell Tayo about your goals, projects or what you like.</li>';
-  $('#mc').textContent=m.length?m.length+' items':''}catch{$('#ml').innerHTML='<li class="empty">Server not responding.</li>'}}
-$('#cm').onclick=async()=>{if(confirm('Clear everything Tayo remembers?')){await fetch('/api/memory',{method:'DELETE'});loadMem()}};
-fetch('/api/memory').then(()=>{$('#on').textContent='Online';$('#dot').classList.add('ok')}).catch(()=>{$('#on').textContent='Offline'});
-function add(role,t,id){const r=document.createElement('div');r.className='r '+role;if(id)r.id=id;
-  r.innerHTML=(role==='bot'?'<img src="tayo.jpg" alt="">':'')+'<div class="b">'+(t?fmt(t):'<span class="typing"><span></span><span></span><span></span></span>')+'</div>';
-  $('#log').append(r);$('#log').scrollTop=1e9}
-function greet(){add('bot','你好 Luiz! (nǐ hǎo) I’m Tayo. Talk to me, I’ll teach you Chinese, and I’ll tell you when you’re wrong 😏')}
-hist.length?hist.forEach(m=>add(m.role==='user'?'user':'bot',m.content)):greet();
+  // Short selectors keep the rest of the browser code concise.
+  const select = (selector) => document.querySelector(selector);
+  const selectAll = (selector) => [...document.querySelectorAll(selector)];
 
-async function send(text,voice){
-  text=text.trim();if(!text)return;
-  hist.push({role:'user',content:text});add('user',text);add('bot','','typ');
-  if(voice)setState('think','Thinking…');
-  try{
-    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({messages:hist.slice(-24),lang:S.lang==='zh-HK'?'Cantonese':'Mandarin',mode:voice?'voice':'chat'})});
-    const d=await r.json();if(d.error)throw new Error(d.error);
-    $('#typ')?.remove();
-    hist.push({role:'assistant',content:d.reply});localStorage.tayoHist=JSON.stringify(hist.slice(-60));add('bot',d.reply);
-    if(voice||S.auto){if(voice)setState('speak','Speaking…');await speak(d.reply,/imba|sing|唱/i.test(text))}
-  }catch(e){$('#typ')?.remove();add('bot','⚠️ '+e.message)}
-  if(voice)talk?listen():setState('idle','Tap the mic to continue');
-}
-$('#go').onclick=()=>{send($('#in').value);$('#in').value=''};
-$('#in').onkeydown=e=>{if(e.key==='Enter'){send($('#in').value);$('#in').value=''}};
-const zhV=v=>/^(zh|yue|cmn)/i.test(v.lang);
-function pickVoices(){const vs=speechSynthesis.getVoices(),by=n=>n&&vs.find(v=>v.name===n);
-  const zh=by(S.vzh)||(S.lang==='zh-HK'&&vs.find(v=>/zh[-_]HK|yue/i.test(v.lang)))||vs.find(v=>v.lang.replace('_','-')==='zh-CN')||vs.find(zhV);
-  const other=by(S.voth)||vs.find(v=>/^sw/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang));
-  return[zh,other]}
-function fillVoices(){const vs=speechSynthesis.getVoices();if(!vs.length)return;
-  const fill=(id,list,k)=>{const e=$('#s-'+id);
-    e.innerHTML='<option value="">Automatic</option>'+list.map(v=>'<option value="'+esc(v.name)+'">'+esc(v.name)+' ('+v.lang+')</option>').join('');
-    e.value=S[k];e.onchange=()=>{S[k]=e.value;localStorage.tayoS=JSON.stringify(S)}};
-  fill('vzh',vs.filter(zhV),'vzh');fill('voth',vs.filter(v=>!zhV(v)),'voth')}
-speechSynthesis.onvoiceschanged=fillVoices;fillVoices();
-$('#vt').onclick=()=>speak('你好 Luiz! How are you? I’m Tayo.');
-const clean=t=>t.replace(/\([^)]*\)/g,'').replace(/[*_#`]/g,'').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu,'');
-function speak(t,sing){return new Promise(res=>{
-  speechSynthesis.cancel();
-  const parts=clean(t).split(/([\u4e00-\u9fff][\u4e00-\u9fff，。！？、：]*)/).filter(p=>p.trim());
-  if(!parts.length)return res();
-  const [zh,other]=pickVoices();
-  speaking=true;
-  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p),isZh=/[\u4e00-\u9fff]/.test(p),v=isZh?zh:other;
-    if(v){u.voice=v;u.lang=v.lang}else u.lang=isZh?S.lang:'en-US';
-    u.pitch=sing?1.7:S.pitch;u.rate=sing?.8:S.rate;
-    if(i===parts.length-1)u.onend=u.onerror=()=>{speaking=false;res()};
-    speechSynthesis.speak(u)})})}
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function listen(){
-  if(!SR){setState('idle','Use Chrome or Edge for voice');return}
-  rec=new SR();rec.lang=S.sl;rec.interimResults=false;
-  rec.onresult=e=>{rec.onend=null;send(e.results[0][0].transcript,true)};
-  rec.onerror=()=>{if(talk)setTimeout(listen,800)};
-  rec.onend=()=>{if(talk&&!speaking)setTimeout(listen,300)};
-  try{rec.start();setState('listen','Listening…')}catch{}}
-function stopTalk(){talk=false;try{rec&&rec.abort()}catch{}}
-$('#mic').onclick=()=>{if(talk){stopTalk();setState('idle','Microphone off')}else{talk=true;listen()}};
+  // Settings and conversation history are stored in the browser.
+  const defaultSettings = {
+    lang: 'zh-CN',
+    auto: false,
+    pitch: 1.2,
+    rate: 0.95,
+    sl: 'sw-TZ',
+    vzh: '',
+    voth: '',
+  };
+
+  const settings = Object.assign(
+    defaultSettings,
+    JSON.parse(localStorage.tayoS || '{}')
+  );
+
+  let history = JSON.parse(localStorage.tayoHist || '[]');
+  let speaking = false;
+  let voiceModeEnabled = false;
+  let recognition = null;
+
+  // Escape text that is inserted as HTML, then style Chinese and pinyin.
+  const escapeHTML = (text) => text.replace(/[&<>]/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+  })[character]);
+
+  const formatMessage = (text) => escapeHTML(text)
+    .replace(/([\u4e00-\u9fff][\u4e00-\u9fff，。！？、：]*)/g, '<span class="zh">$1</span>')
+    .replace(/\(([^)]*)\)/g, '<span class="py">($1)</span>');
+
+  const setVoiceState = (state, statusText) => {
+    select('#stage').dataset.state = state;
+    if (statusText) {
+      select('#st').textContent = statusText;
+    }
+  };
+
+  // Navigation
+  function showView(viewName) {
+    selectAll('section').forEach((section) => {
+      section.classList.toggle('on', section.id === viewName);
+    });
+
+    selectAll('nav button').forEach((button) => {
+      button.classList.toggle('on', button.dataset.v === viewName);
+    });
+
+    if (viewName !== 'voice') {
+      stopVoiceMode();
+      speechSynthesis.cancel();
+      speaking = false;
+      setVoiceState('idle', 'Tap the mic to start talking');
+    }
+
+    if (viewName === 'memory') {
+      loadMemory();
+    }
+  }
+
+  selectAll('nav button').forEach((button) => {
+    button.onclick = () => showView(button.dataset.v);
+  });
+
+  // Settings
+  function bindSetting(elementId, settingName, type = 'value') {
+    const element = select(`#s-${elementId}`);
+
+    if (type === 'checkbox') {
+      element.checked = settings[settingName];
+    } else {
+      element.value = settings[settingName];
+    }
+
+    const saveSetting = () => {
+      if (type === 'checkbox') {
+        settings[settingName] = element.checked;
+      } else if (type === 'number') {
+        settings[settingName] = Number(element.value);
+      } else {
+        settings[settingName] = element.value;
+      }
+
+      localStorage.tayoS = JSON.stringify(settings);
+    };
+
+    element.onchange = saveSetting;
+    element.oninput = type === 'number' ? saveSetting : null;
+  }
+
+  bindSetting('lang', 'lang');
+  bindSetting('auto', 'auto', 'checkbox');
+  bindSetting('sl', 'sl');
+  bindSetting('pitch', 'pitch', 'number');
+  bindSetting('rate', 'rate', 'number');
+
+  select('#cc').onclick = () => {
+    if (confirm('Delete all conversations?')) {
+      history = [];
+      localStorage.tayoHist = '[]';
+      select('#log').innerHTML = '';
+      greetUser();
+    }
+  };
+
+  // Server memory
+  async function loadMemory() {
+    try {
+      const response = await fetch('/api/memory');
+      const memories = await response.json();
+
+      select('#ml').innerHTML = memories.length
+        ? memories.map((memory) => `<li>${escapeHTML(memory)}</li>`).join('')
+        : '<li class="empty">Nothing yet. Tell Tayo about your goals, projects or what you like.</li>';
+
+      select('#mc').textContent = memories.length ? `${memories.length} items` : '';
+    } catch {
+      select('#ml').innerHTML = '<li class="empty">Server not responding.</li>';
+    }
+  }
+
+  select('#cm').onclick = async () => {
+    if (confirm('Clear everything Tayo remembers?')) {
+      await fetch('/api/memory', { method: 'DELETE' });
+      loadMemory();
+    }
+  };
+
+  fetch('/api/memory')
+    .then(() => {
+      select('#on').textContent = 'Online';
+      select('#dot').classList.add('ok');
+    })
+    .catch(() => {
+      select('#on').textContent = 'Offline';
+    });
+
+  // Chat messages
+  function addMessage(role, text, elementId) {
+    const row = document.createElement('div');
+    row.className = `r ${role}`;
+
+    if (elementId) {
+      row.id = elementId;
+    }
+
+    const avatar = role === 'bot' ? '<img src="tayo.jpg" alt="">' : '';
+    const content = text
+      ? formatMessage(text)
+      : '<span class="typing"><span></span><span></span><span></span></span>';
+
+    row.innerHTML = `${avatar}<div class="b">${content}</div>`;
+    select('#log').append(row);
+    select('#log').scrollTop = 1000000000;
+  }
+
+  function greetUser() {
+    addMessage(
+      'bot',
+      '你好 Luiz! (nǐ hǎo) I’m Tayo. Talk to me, I’ll teach you Chinese, and I’ll tell you when you’re wrong 😏'
+    );
+  }
+
+  if (history.length) {
+    history.forEach((message) => {
+      addMessage(message.role === 'user' ? 'user' : 'bot', message.content);
+    });
+  } else {
+    greetUser();
+  }
+
+  async function sendMessage(text, isVoiceMessage) {
+    text = text.trim();
+    if (!text) return;
+
+    history.push({ role: 'user', content: text });
+    addMessage('user', text);
+    addMessage('bot', '', 'typ');
+
+    if (isVoiceMessage) {
+      setVoiceState('think', 'Thinking…');
+    }
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: history.slice(-24),
+          lang: settings.lang === 'zh-HK' ? 'Cantonese' : 'Mandarin',
+          mode: isVoiceMessage ? 'voice' : 'chat',
+        }),
+      });
+
+      const data = await response.json();
+      if (data.error) throw new Error(data.error);
+
+      select('#typ')?.remove();
+      history.push({ role: 'assistant', content: data.reply });
+      localStorage.tayoHist = JSON.stringify(history.slice(-60));
+      addMessage('bot', data.reply);
+
+      if (isVoiceMessage || settings.auto) {
+        if (isVoiceMessage) {
+          setVoiceState('speak', 'Speaking…');
+        }
+        await speakText(data.reply, /imba|sing|唱/i.test(text));
+      }
+    } catch (error) {
+      select('#typ')?.remove();
+      addMessage('bot', `⚠️ ${error.message}`);
+    }
+
+    if (isVoiceMessage) {
+      if (voiceModeEnabled) {
+        listenForSpeech();
+      } else {
+        setVoiceState('idle', 'Tap the mic to continue');
+      }
+    }
+  }
+
+  select('#go').onclick = () => {
+    sendMessage(select('#in').value, false);
+    select('#in').value = '';
+  };
+
+  select('#in').onkeydown = (event) => {
+    if (event.key === 'Enter') {
+      sendMessage(select('#in').value, false);
+      select('#in').value = '';
+    }
+  };
+
+  // Text-to-speech voices
+  const isChineseVoice = (voice) => /^(zh|yue|cmn)/i.test(voice.lang);
+
+  function pickVoices() {
+    const availableVoices = speechSynthesis.getVoices();
+    const byName = (name) => name && availableVoices.find((voice) => voice.name === name);
+
+    const chineseVoice = byName(settings.vzh)
+      || (settings.lang === 'zh-HK' && availableVoices.find((voice) => /zh[-_]HK|yue/i.test(voice.lang)))
+      || availableVoices.find((voice) => voice.lang.replace('_', '-') === 'zh-CN')
+      || availableVoices.find(isChineseVoice);
+
+    const otherVoice = byName(settings.voth)
+      || availableVoices.find((voice) => /^sw/i.test(voice.lang))
+      || availableVoices.find((voice) => /^en/i.test(voice.lang));
+
+    return [chineseVoice, otherVoice];
+  }
+
+  function fillVoiceMenus() {
+    const voices = speechSynthesis.getVoices();
+    if (!voices.length) return;
+
+    const fillMenu = (elementId, voiceList, settingName) => {
+      const menu = select(`#${elementId}`);
+      menu.innerHTML = '<option value="">Automatic</option>' + voiceList
+        .map((voice) => `<option value="${escapeHTML(voice.name)}">${escapeHTML(voice.name)} (${voice.lang})</option>`)
+        .join('');
+      menu.value = settings[settingName];
+
+      menu.onchange = () => {
+        settings[settingName] = menu.value;
+        localStorage.tayoS = JSON.stringify(settings);
+      };
+    };
+
+    fillMenu('s-vzh', voices.filter(isChineseVoice), 'vzh');
+    fillMenu('s-voth', voices.filter((voice) => !isChineseVoice(voice)), 'voth');
+  }
+
+  speechSynthesis.onvoiceschanged = fillVoiceMenus;
+  fillVoiceMenus();
+
+  select('#vt').onclick = () => speakText('你好 Luiz! How are you? I’m Tayo.');
+
+  function cleanTextForSpeech(text) {
+    return text
+      .replace(/\([^)]*\)/g, '')
+      .replace(/[*_#`]/g, '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '');
+  }
+
+  function speakText(text, singing = false) {
+    return new Promise((resolve) => {
+      speechSynthesis.cancel();
+
+      const parts = cleanTextForSpeech(text)
+        .split(/([\u4e00-\u9fff][\u4e00-\u9fff，。！？、：]*)/)
+        .filter((part) => part.trim());
+
+      if (!parts.length) {
+        resolve();
+        return;
+      }
+
+      const [chineseVoice, otherVoice] = pickVoices();
+      speaking = true;
+
+      parts.forEach((part, index) => {
+        const utterance = new SpeechSynthesisUtterance(part);
+        const isChinese = /[\u4e00-\u9fff]/.test(part);
+        const voice = isChinese ? chineseVoice : otherVoice;
+
+        if (voice) {
+          utterance.voice = voice;
+          utterance.lang = voice.lang;
+        } else {
+          utterance.lang = isChinese ? settings.lang : 'en-US';
+        }
+
+        utterance.pitch = singing ? 1.7 : settings.pitch;
+        utterance.rate = singing ? 0.8 : settings.rate;
+
+        if (index === parts.length - 1) {
+          utterance.onend = utterance.onerror = () => {
+            speaking = false;
+            resolve();
+          };
+        }
+
+        speechSynthesis.speak(utterance);
+      });
+    });
+  }
+
+  // Speech recognition
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function listenForSpeech() {
+    if (!SpeechRecognition) {
+      setVoiceState('idle', 'Use Chrome or Edge for voice');
+      return;
+    }
+
+    recognition = new SpeechRecognition();
+    recognition.lang = settings.sl;
+    recognition.interimResults = false;
+
+    recognition.onresult = (event) => {
+      recognition.onend = null;
+      sendMessage(event.results[0][0].transcript, true);
+    };
+
+    recognition.onerror = () => {
+      if (voiceModeEnabled) {
+        setTimeout(listenForSpeech, 800);
+      }
+    };
+
+    recognition.onend = () => {
+      if (voiceModeEnabled && !speaking) {
+        setTimeout(listenForSpeech, 300);
+      }
+    };
+
+    try {
+      recognition.start();
+      setVoiceState('listen', 'Listening…');
+    } catch {
+      // The browser may already have recognition active.
+    }
+  }
+
+  function stopVoiceMode() {
+    voiceModeEnabled = false;
+    try {
+      if (recognition) recognition.abort();
+    } catch {
+      // Some browsers reject abort calls while recognition is inactive.
+    }
+  }
+
+  select('#mic').onclick = () => {
+    if (voiceModeEnabled) {
+      stopVoiceMode();
+      setVoiceState('idle', 'Microphone off');
+    } else {
+      voiceModeEnabled = true;
+      listenForSpeech();
+    }
+  };
 </script></body></html>
